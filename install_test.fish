@@ -110,11 +110,38 @@ for rel in \
     assert_eq "all symlinks $rel" "$script_dir/$rel" (readlink "$h6/$rel")
 end
 
-# 7. Unknown config logs an error message
+# 7. Unknown config logs an error message and exits non-zero
 set -l h7 (new_home unknown)
 set -l unknown_out (env HOME="$h7" fish "$install_script" nonexistent 2>&1)
+assert_fail "unknown config exits non-zero" $status
 string match -q '*Error:*' -- "$unknown_out"
 assert_ok "unknown config logs Error" $status
+
+# 8. Top-level dot-directory (.gemini): backup, symlink, unbounded cleanup, idempotency
+set -l h8 (new_home gemini)
+mkdir -p "$h8/.gemini/old-subdir" "$h8/.gemini/antigravity-cli"
+echo "old-agents" > "$h8/.gemini/AGENTS.md"
+ln -s "$script_dir/.gemini/old-subdir/OLD.md" "$h8/.gemini/old-subdir/OLD.md"
+ln -s "/nonexistent/outside-dotfiles" "$h8/.gemini/antigravity-cli/external"
+env HOME="$h8" fish "$install_script" gemini >/dev/null
+assert_ok "install.fish gemini exits 0" $status
+assert_eq "gemini AGENTS.md symlink target" "$script_dir/.gemini/AGENTS.md" (readlink "$h8/.gemini/AGENTS.md")
+set -l gemini_backup $h8/.config-backup/*/.gemini/AGENTS.md
+assert_eq "gemini backup created" "1" (count $gemini_backup)
+test ! -L "$h8/.gemini/old-subdir/OLD.md"
+assert_ok "nested dangling symlink into repo removed" $status
+test -L "$h8/.gemini/antigravity-cli/external"
+assert_ok "external symlink in antigravity-cli preserved" $status
+rm -rf "$h8/.config-backup"
+env HOME="$h8" fish "$install_script" gemini >/dev/null
+assert_ok "gemini re-run exits 0" $status
+test ! -e "$h8/.config-backup"
+assert_ok "gemini re-run is idempotent" $status
+
+# 9. install.fish all includes .gemini/AGENTS.md; .git is rejected
+assert_eq "all symlinks .gemini/AGENTS.md" "$script_dir/.gemini/AGENTS.md" (readlink "$h6/.gemini/AGENTS.md")
+env HOME="$h7" fish "$install_script" git >/dev/null 2>&1
+assert_fail "git dot-dir is excluded" $status
 
 echo ""
 echo "Results: $_pass_count passed, $_fail_count failed"
