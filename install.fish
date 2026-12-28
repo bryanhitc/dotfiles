@@ -111,7 +111,7 @@ function install_config -a name
     if test -d "$DOTFILES_DIR/.config/$name"; or test -f "$DOTFILES_DIR/.config/$name"
         set src_dir "$DOTFILES_DIR/.config/$name"
         set dest_dir "$HOME/.config/$name"
-    else if not contains -- "$name" git jj config; and begin; test -d "$DOTFILES_DIR/.$name"; or test -f "$DOTFILES_DIR/.$name"; end
+    else if not contains -- "$name" git github jj config; and begin; test -d "$DOTFILES_DIR/.$name"; or test -f "$DOTFILES_DIR/.$name"; end
         set src_dir "$DOTFILES_DIR/.$name"
         set dest_dir "$HOME/.$name"
     else
@@ -156,7 +156,7 @@ end
 # Install top-level dot-directories (e.g. .gemini/)
 for item in $DOTFILES_DIR/.*
     set name (basename "$item")
-    if contains -- "$name" . .. .git .jj .config
+    if contains -- "$name" . .. .git .github .jj .config
         continue
     end
     if test -d "$item"

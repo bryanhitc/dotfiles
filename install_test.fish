@@ -138,10 +138,14 @@ assert_ok "gemini re-run exits 0" $status
 test ! -e "$h8/.config-backup"
 assert_ok "gemini re-run is idempotent" $status
 
-# 9. install.fish all includes .gemini/AGENTS.md; .git is rejected
+# 9. install.fish all includes .gemini/AGENTS.md; repo metadata dot-dirs are excluded
 assert_eq "all symlinks .gemini/AGENTS.md" "$script_dir/.gemini/AGENTS.md" (readlink "$h6/.gemini/AGENTS.md")
+test ! -e "$h6/.github"
+assert_ok "all does not install .github" $status
 env HOME="$h7" fish "$install_script" git >/dev/null 2>&1
 assert_fail "git dot-dir is excluded" $status
+env HOME="$h7" fish "$install_script" github >/dev/null 2>&1
+assert_fail "github dot-dir is excluded" $status
 
 echo ""
 echo "Results: $_pass_count passed, $_fail_count failed"
