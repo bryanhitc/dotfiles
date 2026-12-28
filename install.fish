@@ -5,8 +5,9 @@ set BACKUP_DIR "$HOME/.config-backup/"(date +'%Y-%m-%d_%H%M%S')
 
 function usage
     echo "Usage: ./install.fish <config-name> | all"
-    echo "Installs configurations from the dotfiles repo into ~/.config by symlinking individual files"
+    echo "Installs configurations from the dotfiles repo into ~/.config and top-level dot-directories (e.g. ~/.gemini) by symlinking individual files"
     echo "Example: ./install.fish jj"
+    echo "         ./install.fish gemini"
     echo "         ./install.fish all"
     exit 1
 end
@@ -50,8 +51,7 @@ function log_error -a msg
     echo "  $color_red✘$color_normal Error: $msg"
 end
 
-function cleanup_dangling_symlinks -a name
-    set dest_dir "$HOME/.config/$name"
+function cleanup_dangling_symlinks -a dest_dir
     if not test -d "$dest_dir"
         return 0
     end
@@ -105,11 +105,17 @@ function install_file -a src dest
 end
 
 function install_config -a name
-    set src_dir "$DOTFILES_DIR/.config/$name"
-    set dest_dir "$HOME/.config/$name"
+    set -l src_dir ""
+    set -l dest_dir ""
 
-    if not test -d "$src_dir"; and not test -f "$src_dir"
-        log_error "Configuration '$name' does not exist in dotfiles/.config"
+    if test -d "$DOTFILES_DIR/.config/$name"; or test -f "$DOTFILES_DIR/.config/$name"
+        set src_dir "$DOTFILES_DIR/.config/$name"
+        set dest_dir "$HOME/.config/$name"
+    else if not contains -- "$name" git jj config; and begin; test -d "$DOTFILES_DIR/.$name"; or test -f "$DOTFILES_DIR/.$name"; end
+        set src_dir "$DOTFILES_DIR/.$name"
+        set dest_dir "$HOME/.$name"
+    else
+        log_error "Configuration '$name' does not exist in dotfiles/.config or dotfiles/."
         return 1
     end
 
@@ -131,12 +137,12 @@ function install_config -a name
     end
 
     # Clean up any dangling symlinks inside this configuration directory
-    cleanup_dangling_symlinks "$name"
+    cleanup_dangling_symlinks "$dest_dir"
 end
 
 if test "$TARGET" != "all"
     install_config "$TARGET"
-    exit 0
+    exit $status
 end
 
 # Install all items inside .config/
@@ -144,6 +150,17 @@ for item in $DOTFILES_DIR/.config/*
     if test -d "$item"; or test -f "$item"
         set name (basename "$item")
         install_config "$name"
+    end
+end
+
+# Install top-level dot-directories (e.g. .gemini/)
+for item in $DOTFILES_DIR/.*
+    set name (basename "$item")
+    if contains -- "$name" . .. .git .jj .config
+        continue
+    end
+    if test -d "$item"
+        install_config (string sub -s 2 -- "$name")
     end
 end
 echo ""
